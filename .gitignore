@@ -1,0 +1,6 @@
+/icons/*
+!/icons/.gitkeep
+/icons_dist/*
+!/icons_dist/.gitkeep
+!/icons_dist/gui/
+!/icons_dist/gui/**
