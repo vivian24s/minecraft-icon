@@ -490,6 +490,7 @@ function runExport(versionFolder, outputRoot, mode) {
 function usage() {
     console.log('export-icons.bat <blocks|items|effects|particles|mobs|entities> "<展開済みバージョンフォルダ>" ["<出力先の親フォルダ>"]');
     console.log('モード: blocks（Java版・統合版ブロック）, items（Java版・統合版アイテム）, effects（Java版・統合版エフェクト）, particles（Java版パーティクル）, mobs（統合版・Java版試作モブ）, entities（Java版・統合版エンティティ）');
+    console.log('mobs は両版で村人の13職業・無職・ニート × 7バイオームの105枚も出力します。');
 }
 
 function unquote(value) {

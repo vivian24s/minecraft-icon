@@ -4,6 +4,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { execFileSync } = require('node:child_process');
 const { decode } = require('./png');
+const { villagers, villagerTexture } = require('./villager-variants');
 const { box, elementRotation, modelFaces, render } = require('./block-renderer');
 const { plane } = require('./bedrock-decoration-shapes');
 
@@ -499,10 +500,15 @@ function openJavaMobs(source) {
         catalog.frostbite_baby = ['monster.zombie.BabyZombieModel', 'zombie/frostbite_baby', { undeformed: true }];
         catalog.drowned = ['HumanoidModel', 'zombie/drowned', { ...body, coat: 'zombie/drowned_outer_layer' }];
     }
-    return { source, catalog, ids: Object.keys(catalog).sort(), methods: new Map(), fields: new Map() };
+    return { source, catalog, ids: [...Object.keys(catalog), ...villagers.keys()].sort(), methods: new Map(), fields: new Map() };
 }
 
 function javaMob(assets, id, size) {
+    const variant = villagers.get(id);
+    if (variant) {
+        const [model, texture, settings] = assets.catalog.villager;
+        return renderJavaModel(assets, 'villager', size, [model, texture, { ...settings, coat: null, variant }]);
+    }
     return renderJavaModel(assets, id, size, assets.catalog[id]);
 }
 
@@ -518,7 +524,14 @@ function renderJavaModel(assets, id, size, [name, reference, settings = {}]) {
     const args = settings.args ?? (settings.mesh ? [{ grow: 0 }, 0] : settings.undeformed ? [{ grow: 0 }] : []);
     const built = buildLayer(assets, model, settings.factory ?? 'createBodyLayer', args);
     const layer = settings.mesh ? { root: built, width: settings.mesh[0], height: settings.mesh[1] } : built;
-    const image = decode(fs.readFileSync(textureFile));
+    let image = decode(fs.readFileSync(textureFile));
+    if (settings.variant) {
+        image = villagerTexture(image, settings.variant, key => {
+            const file = texturePath('entity/villager/' + key);
+            if (fs.existsSync(file)) return decode(fs.readFileSync(file));
+        });
+        if (!image) return { skipped: 'no_java_mob_texture' };
+    }
     if (id === 'tropical_fish') {
         for (let i = 0; i < image.pixels.length; i += 4) {
             image.pixels[i + 1] = Math.round(image.pixels[i + 1] * 0.66);
@@ -603,7 +616,7 @@ function renderJavaModel(assets, id, size, [name, reference, settings = {}]) {
     if (!result.visible) return { skipped: 'empty_entity_model' };
     return {
         png: result.png, method: 'java_mob_model',
-        state: { entity: 'minecraft:' + id.replace(/_baby$/, ''), baby, model, texture },
+        state: { entity: 'minecraft:' + id.replace(/_baby$/, ''), baby, model, texture, ...settings.variant },
     };
 }
 

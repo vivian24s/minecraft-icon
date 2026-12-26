@@ -3,6 +3,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { decode } = require('./png');
+const { villagers, villagerTexture } = require('./villager-variants');
 const { decodeTga } = require('./tga');
 const { box, modelFaces, render, elementRotation } = require('./block-renderer');
 const { plane } = require('./bedrock-decoration-shapes');
@@ -79,7 +80,9 @@ function openBedrockMobs(source, pack, readJson, filesIn) {
         }
         return images.get(reference);
     }
-    return { ids: [...mobs.keys()].sort(), mobs, models, controllers, image, clients, registered };
+    const ids = [...mobs.keys()];
+    if (mobs.has('villager_v2')) ids.push(...villagers.keys());
+    return { ids: ids.sort(), mobs, models, controllers, image, clients, registered };
 }
 
 function conditionValue(expression, baby) {
@@ -196,6 +199,11 @@ function mobElements(model, texture, image, mob) {
         const bind = bedrockRotation(bone.bind_pose_rotation, bone.pivot);
         if (bind) chain.unshift(bind);
         const pose = mobPose(mob.id, mob.baby, bone);
+        if (mob.variant && bone.name === 'brim') pose.rotation = [-90, 0, 0];
+        if (mob.variant && bone.name === 'arms') {
+            pose.rotation = [-42.97, 0, 0];
+            pose.offset = [0, -1, -1];
+        }
         if (pose.hidden) continue;
         const posedRotation = bedrockRotation(pose.rotation, pose.pivot ?? bone.pivot);
         const offsets = pose.offsets ?? [pose.offset ?? [0, 0, 0]];
@@ -375,6 +383,11 @@ function layerTexture(image, overlay) {
 }
 
 function bedrockMob(assets, id, size) {
+    const variant = villagers.get(id);
+    if (variant) {
+        const result = renderBedrockModel(assets, { ...assets.mobs.get('villager_v2'), variant }, size);
+        return { ...result, fileId: id };
+    }
     return renderBedrockModel(assets, assets.mobs.get(id), size);
 }
 
@@ -418,7 +431,11 @@ function renderBedrockModel(assets, mob, size) {
         }
     }
     elements.push(...decorativeParts(assets, mob, images));
-    if (mob.id === 'villager_v2') {
+    if (mob.variant) {
+        const image = villagerTexture(mainImage, mob.variant, key => assets.image(mob.client.textures[key]), true);
+        if (!image) return { skipped: 'no_entity_texture' };
+        images.set(texture, image);
+    } else if (mob.id === 'villager_v2') {
         const biome = mob.client.textures[mob.baby ? 'baby_plains' : 'plains'];
         images.set(texture, layerTexture(mainImage, assets.image(biome)));
     }
@@ -440,8 +457,8 @@ function renderBedrockModel(assets, mob, size) {
         faces.push(...faces.map(face => ({ ...face, normal: face.normal.map(n => -n) })));
     }
     const result = render(faces, size, undefined, mob.baby ? 0.65 : 0.82);
-    const state = { entity: 'minecraft:' + mob.id, baby: mob.baby, geometry, texture };
-    const fileId = id.replace(/^(villager|zombie_villager)_v2(?=_baby$|$)/, '$1');
+    const state = { entity: 'minecraft:' + mob.id, baby: mob.baby, geometry, texture, ...mob.variant };
+    const fileId = id.replace(/^(villager|zombie_villager)_v2$/, '$1') + (mob.baby ? '_baby' : '');
     return result.visible ? { png: result.png, method: 'bedrock_mob_model', state, fileId } : { skipped: 'empty_entity_model' };
 }
 
